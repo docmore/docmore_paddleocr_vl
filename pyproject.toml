@@ -1,0 +1,69 @@
+[project]
+name = "docmore-paddleocr-vl"
+version = "0.1.0"
+description = "PaddleOCR-VL 文档转换：PDF/图片 -> Markdown/HTML/Docling，ONNX 版面检测 + VLM 逐块抽取，复用 docmore-utility"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "mps.wen", email = "mps.wen@163.com" }]
+requires-python = ">=3.10"
+dependencies = [
+    "click>=8.1",
+    "pillow>=10.0",
+    "numpy>=1.26",
+    "openai>=1.30",
+    "pydantic-settings>=2.2",
+    "python-dotenv>=1.0",
+    "docmore-utility>=0.2.0",
+]
+
+[project.optional-dependencies]
+# ONNX 版面检测后端（PP-DocLayoutV3）+ 多边形裁剪所需
+layout = [
+    "onnxruntime>=1.18",
+    "opencv-python-headless>=4.10",
+    "shapely>=2.0",
+]
+# GPU 版面检测后端（二选一，与 layout 互斥）
+layout-gpu = [
+    "onnxruntime-gpu>=1.18",
+    "opencv-python-headless>=4.10",
+    "shapely>=2.0",
+]
+# 基于内容的文件类型识别（否则按扩展名回退）
+detect = ["docmore-utility[magika]>=0.2.0"]
+# DoclingDocument 导出
+docling = ["docling-core>=2.30"]
+# OpenAI 兼容 HTTP 服务（/v1/chat/completions）
+server = [
+    "fastapi>=0.111",
+    "uvicorn[standard]>=0.30",
+    "httpx>=0.27",
+]
+
+[project.scripts]
+docmore-paddleocr-vl = "docmore.paddleocr_vl.cli:main"
+paddleocr-vl = "docmore.paddleocr_vl.cli:main"
+docmore-paddleocr-vl-serve = "docmore.paddleocr_vl.server.cli:serve"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "httpx>=0.27",
+]
+
+[tool.uv.sources]
+docmore-utility = { path = "D:/Projects/docmore-projects/docmore_utility/dist/docmore_utility-0.2.0-py3-none-any.whl" }
+
+[[tool.uv.index]]
+url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+default = true
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/docmore"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/docmore"]
