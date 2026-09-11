@@ -6,6 +6,7 @@ into the /v1/parse output format defined in docs/ocr-api-design-v4.0.md.
 
 from __future__ import annotations
 
+import base64
 import io
 import time
 import uuid
@@ -89,7 +90,7 @@ def _build_page(
             if include_images:
                 buf = io.BytesIO()
                 block.image.save(buf, format="JPEG", quality=85)
-                content_dict["base64"] = buf.getvalue().hex()
+                content_dict["base64"] = base64.b64encode(buf.getvalue()).decode()
                 content_dict["mime_type"] = "image/jpeg"
             if block.content:
                 content_dict["caption"] = block.content.strip()
