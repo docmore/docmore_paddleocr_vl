@@ -195,8 +195,8 @@ dev = [
 requires-dist = [
     { name = "click", specifier = ">=8.1" },
     { name = "docling-core", marker = "extra == 'docling'", specifier = ">=2.30" },
-    { name = "docmore-utility", path = "D:/Projects/docmore-projects/docmore_utility/dist/docmore_utility-0.2.0-py3-none-any.whl" },
-    { name = "docmore-utility", extras = ["magika"], marker = "extra == 'detect'", path = "D:/Projects/docmore-projects/docmore_utility/dist/docmore_utility-0.2.0-py3-none-any.whl" },
+    { name = "docmore-utility", specifier = ">=0.2.0" },
+    { name = "docmore-utility", extras = ["magika"], marker = "extra == 'detect'", specifier = ">=0.2.0" },
     { name = "fastapi", marker = "extra == 'server'", specifier = ">=0.111" },
     { name = "httpx", marker = "extra == 'server'", specifier = ">=0.27" },
     { name = "numpy", specifier = ">=1.26" },
@@ -223,28 +223,20 @@ dev = [
 [[package]]
 name = "docmore-utility"
 version = "0.2.0"
-source = { path = "D:/Projects/docmore-projects/docmore_utility/dist/docmore_utility-0.2.0-py3-none-any.whl" }
+source = { registry = "https://pypi.tuna.tsinghua.edu.cn/simple" }
 dependencies = [
     { name = "pillow" },
     { name = "pymupdf" },
 ]
+sdist = { url = "https://pypi.tuna.tsinghua.edu.cn/packages/da/59/4c795c17646af678ebbe95bc12188f49daf3e0602bc0847215e83f8131d8/docmore_utility-0.2.0.tar.gz", hash = "sha256:640ea0b895028e332f59e802d52e6bbb03a14276e09046e38fe9b0c58c683716", size = 57751, upload-time = "2026-09-22T08:50:30.749Z" }
 wheels = [
-    { filename = "docmore_utility-0.2.0-py3-none-any.whl", hash = "sha256:1862671ae3588cfe0161bad4af22d9b3cafac2b22cbaf5f592c2c8c973134c94" },
+    { url = "https://pypi.tuna.tsinghua.edu.cn/packages/d9/32/6b6c7580ac4eb665e303d0469c61f3d36ba822546be5cc98756e7445bf24/docmore_utility-0.2.0-py3-none-any.whl", hash = "sha256:7294f076b9028e298ecb5420fba8a42eb4058526314f3aa0d9287ed970e6ee38", size = 8914, upload-time = "2026-09-22T08:50:28.743Z" },
 ]
 
 [package.optional-dependencies]
 magika = [
     { name = "magika" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "magika", marker = "extra == 'magika'", specifier = ">=1.0.3" },
-    { name = "magika", marker = "extra == 'test'", specifier = ">=1.0.3" },
-    { name = "pillow", specifier = ">=10.0" },
-    { name = "pymupdf", specifier = ">=1.24" },
-]
-provides-extras = ["magika", "test"]
 
 [[package]]
 name = "exceptiongroup"

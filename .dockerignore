@@ -1,0 +1,19 @@
+# BuildKit 读取与 -f 指定的 Dockerfile 同目录的同名 .dockerignore。
+# 构建上下文是工作区根目录，默认排除全部，仅白名单两个包的构建所需内容，
+# 避免把其余三个库、测试文件和虚拟环境送进构建上下文。
+**
+!docmore_utility/pyproject.toml
+!docmore_utility/README.md
+!docmore_utility/src/
+!docmore_utility/src/**
+!docmore_paddleocr_vl/pyproject.toml
+!docmore_paddleocr_vl/README.md
+!docmore_paddleocr_vl/models/
+!docmore_paddleocr_vl/models/**
+!docmore_paddleocr_vl/src/
+!docmore_paddleocr_vl/src/**
+# 白名单内仍需排除的内容（后置规则优先）
+**/__pycache__/
+**/*.pyc
+**/local.env
+**/.venv*/
