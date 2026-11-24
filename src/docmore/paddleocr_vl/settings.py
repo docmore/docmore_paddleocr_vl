@@ -1,8 +1,11 @@
 """Runtime settings for docmore_paddleocr_vl.
 
-All defaults can be overridden via environment variables or a ``local.env``
-file discovered by pydantic-settings. The ``settings`` singleton is imported
-everywhere and used as default-argument values (chandra / navidc convention).
+All defaults can be overridden via environment variables, a ``.env`` file
+(shared, usually committed as ``.env.example``) or a ``local.env`` file
+(machine-local overrides), discovered by pydantic-settings relative to the
+current working directory. Precedence: real environment variables >
+``local.env`` > ``.env``. The ``settings`` singleton is imported everywhere and
+used as default-argument values (chandra / navidc convention).
 """
 
 from __future__ import annotations
@@ -30,7 +33,9 @@ class Settings(BaseSettings):
         VLM_BACKEND: "llama-cpp-server" (PNG) or "vllm-server" (JPEG).
         OPENAI_API_KEY: API key for the OpenAI-compatible endpoint.
         OPENAI_API_BASE: Base URL of the VLM endpoint.
-        OPENAI_MODEL_NAME: Model name served at the endpoint.
+        OPENAI_MODEL_NAME: Model alias sent to the endpoint; one of the six
+            ``<prefix>-<mode>`` names (default ``paddleocr-vl-1.6-doc``). It
+            also selects the pipeline mode unless ``PIPELINE_MODE`` is set.
         MAX_OUTPUT_TOKENS: ``max_tokens`` for each generation.
         TEMPERATURE: Base sampling temperature.
         TOP_P: Nucleus sampling probability.
@@ -65,7 +70,7 @@ class Settings(BaseSettings):
     VLM_BACKEND: str = "llama-cpp-server"  # "llama-cpp-server" | "vllm-server"
     OPENAI_API_KEY: str = "EMPTY"
     OPENAI_API_BASE: str = "http://10.3.1.16:8113/v1"
-    OPENAI_MODEL_NAME: str = "paddleocr-vl"
+    OPENAI_MODEL_NAME: str = "paddleocr-vl-1.6-doc"
 
     # Generation
     MAX_OUTPUT_TOKENS: int = 4096
@@ -93,7 +98,10 @@ class Settings(BaseSettings):
     INCLUDE_HEADERS_FOOTERS: bool = False
 
     model_config = SettingsConfigDict(
-        env_file="local.env", env_file_encoding="utf-8", extra="ignore"
+        # Later files override earlier ones: local.env wins over .env.
+        env_file=(".env", "local.env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
     )
 
 

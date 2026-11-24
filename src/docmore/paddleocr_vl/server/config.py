@@ -3,8 +3,9 @@
 Kept separate from the pipeline :class:`~docmore.paddleocr_vl.settings.Settings`
 singleton: the server reads (never mutates) pipeline settings for upstream VLM
 configuration, and carries its own HTTP-facing knobs here. All fields can be
-overridden via environment variables prefixed ``PADDLEOCR_VL_SERVER_`` or a
-``local.env`` file.
+overridden via environment variables prefixed ``PADDLEOCR_VL_SERVER_``, a
+``.env`` file, or a ``local.env`` file (later files take precedence:
+environment > ``local.env`` > ``.env``).
 """
 
 from __future__ import annotations
@@ -44,7 +45,8 @@ class ServeSettings(BaseSettings):
 
     model_config = SettingsConfigDict(
         env_prefix="PADDLEOCR_VL_SERVER_",
-        env_file="local.env",
+        # Later files override earlier ones: local.env wins over .env.
+        env_file=(".env", "local.env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )

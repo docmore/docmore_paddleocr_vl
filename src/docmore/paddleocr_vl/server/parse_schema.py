@@ -37,7 +37,10 @@ class ParseOptions(BaseModel):
 
 
 class ParseRequest(BaseModel):
-    model: str = "paddleocr-vl"
+    # Served model alias; omitted = ``<MODEL_PREFIX>-doc`` (e.g.
+    # ``paddleocr-vl-1.6-doc``). Only the six ``<prefix>-<mode>`` aliases are
+    # accepted.
+    model: str | None = None
     content: list[ContentBlock] = Field(default_factory=list)
     options: ParseOptions = Field(default_factory=ParseOptions)
     stream: bool = False

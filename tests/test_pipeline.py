@@ -22,7 +22,7 @@ from docmore.paddleocr_vl.content import (
     _should_keep_text_newlines,
     _truncate_repetitive_content,
 )
-from docmore.paddleocr_vl.mode import resolve_pipeline_mode
+from docmore.paddleocr_vl.mode import model_aliases, resolve_pipeline_mode
 from docmore.paddleocr_vl.model import InferenceManager
 from docmore.paddleocr_vl.model.client import VLMClient
 from docmore.paddleocr_vl.schema import LightBlock
@@ -102,12 +102,36 @@ def test_mode_from_model_suffix():
         assert mode.use_layout == use_layout
 
 
+def test_model_aliases_are_the_six_supported_names():
+    """The served aliases are exactly the six ``<prefix>-<mode>`` names."""
+    assert list(model_aliases()) == [
+        "paddleocr-vl-1.6-doc",
+        "paddleocr-vl-1.6-table",
+        "paddleocr-vl-1.6-text",
+        "paddleocr-vl-1.6-formula",
+        "paddleocr-vl-1.6-seal",
+        "paddleocr-vl-1.6-chart",
+    ]
+
+
 def test_mode_default_doc():
-    """Bare model names (and None) fall back to the doc mode."""
-    for model in ("paddleocr-vl", "PaddleOCR-VL-1.6-GGUF.gguf", None):
+    """An omitted (or blank) model name defaults to the doc mode."""
+    for model in (None, "", "   "):
         mode = resolve_pipeline_mode(model)
         assert mode.name == "doc"
         assert mode.use_layout
+
+
+def test_mode_rejects_unknown_model():
+    """Model names outside the six aliases are rejected."""
+    for model in (
+        "paddleocr-vl",
+        "PaddleOCR-VL-1.6-GGUF.gguf",
+        "paddleocr-vl-1.6-bogus",
+        "some-other-doc",
+    ):
+        with pytest.raises(ValueError, match="supported models"):
+            resolve_pipeline_mode(model)
 
 
 def test_mode_override_wins():
@@ -140,7 +164,10 @@ def base_url():
 
 @pytest.fixture(scope="module")
 def manager(base_url) -> InferenceManager:
-    return InferenceManager(client=VLMClient(base_url=base_url))
+    # Pin the alias so the test does not depend on a local `.env`.
+    return InferenceManager(
+        client=VLMClient(base_url=base_url, model_name="paddleocr-vl-1.6-doc")
+    )
 
 
 def test_analyze_page_whole_ocr(manager):

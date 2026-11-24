@@ -175,7 +175,7 @@ def convert(
         output_format: ``"default"`` (markdown) or ``"docling"``.
         pipeline_mode: force a pipeline mode (``"doc"`` / ``"table"`` /
             ``"text"`` / ``"formula"`` / ``"seal"`` / ``"chart"``); default
-            derives from the model name suffix.
+            derives from ``OPENAI_MODEL_NAME`` (one of the six model aliases).
         model: an optional pre-built :class:`InferenceManager`.
         progress: status callback (defaults to print).
 

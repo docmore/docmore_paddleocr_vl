@@ -57,7 +57,8 @@ class InferenceManager:
         max_workers: thread pool size for concurrent block extraction.
         mode: an explicit :class:`PipelineMode`; when omitted it is resolved
             from :attr:`settings.PIPELINE_MODE` (or, if that is empty, from
-            the model name suffix on the client).
+            the client's model name, which must be one of the six
+            ``<prefix>-<mode>`` aliases).
     """
 
     def __init__(

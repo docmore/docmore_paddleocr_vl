@@ -161,21 +161,77 @@ def test_text_alias_uses_ocr_prompt(client):
     assert "measured value" in response.json()["choices"][0]["message"]["content"]
 
 
-def test_unknown_model_falls_back_to_doc(client):
-    """Unknown model names resolve to the doc (two-stage) mode."""
+def test_doc_alias_runs_whole_page_ocr(client):
+    """The -doc alias runs the doc pipeline (whole-page OCR here)."""
+    response = client.post(
+        "/v1/chat/completions",
+        json=_chat_body(model="paddleocr-vl-1.6-doc"),
+        headers=_headers(),
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["model"] == "paddleocr-vl-1.6-doc"
+    assert "measured value" in payload["choices"][0]["message"]["content"]
+
+
+def test_formula_alias_uses_formula_prompt(client):
+    response = client.post(
+        "/v1/chat/completions",
+        json=_chat_body(model="paddleocr-vl-1.6-formula"),
+        headers=_headers(),
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["model"] == "paddleocr-vl-1.6-formula"
+    content = payload["choices"][0]["message"]["content"]
+    assert "\\sum" in content and "\\alpha" in content
+
+
+def test_seal_alias_uses_seal_prompt(client):
+    response = client.post(
+        "/v1/chat/completions",
+        json=_chat_body(model="paddleocr-vl-1.6-seal"),
+        headers=_headers(),
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["model"] == "paddleocr-vl-1.6-seal"
+    assert "Official seal: Acme Corp." in payload["choices"][0]["message"]["content"]
+
+
+def test_chart_alias_uses_chart_prompt(client):
+    response = client.post(
+        "/v1/chat/completions",
+        json=_chat_body(model="paddleocr-vl-1.6-chart"),
+        headers=_headers(),
+    )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["model"] == "paddleocr-vl-1.6-chart"
+    assert "bar chart" in payload["choices"][0]["message"]["content"]
+
+
+def test_unknown_model_rejected(client):
+    """Model names outside the six aliases return 404 model_not_found."""
     response = client.post(
         "/v1/chat/completions",
         json=_chat_body(model="some-unknown-model"),
         headers=_headers(),
     )
-    assert response.status_code == 200
-    assert "measured value" in response.json()["choices"][0]["message"]["content"]
+    assert response.status_code == 404
+    error = response.json()["error"]
+    assert error["type"] == "invalid_request_error"
+    assert error["param"] == "model"
+    assert error["code"] == "model_not_found"
+    assert "paddleocr-vl-1.6-doc" in error["message"]
 
 
-def test_missing_model_falls_back_to_doc(client):
+def test_missing_model_defaults_to_doc(client):
     response = client.post("/v1/chat/completions", json=_chat_body(), headers=_headers())
     assert response.status_code == 200
-    assert response.json()["choices"][0]["message"]["content"]
+    payload = response.json()
+    assert payload["model"] == "paddleocr-vl-1.6-doc"
+    assert "measured value" in payload["choices"][0]["message"]["content"]
 
 
 # -- response extras -----------------------------------------------------------

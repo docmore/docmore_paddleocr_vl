@@ -5,8 +5,9 @@ decoding, and response shaping live here, while all recognition work is
 delegated to the existing :class:`~docmore.paddleocr_vl.model.InferenceManager`
 pipeline. One manager is cached per pipeline mode (``doc`` / ``table`` / ...);
 the mode is resolved from the requested ``model`` alias by
-:func:`~docmore.paddleocr_vl.mode.resolve_pipeline_mode`, so unknown model
-names fall back to the full two-stage doc pipeline.
+:func:`~docmore.paddleocr_vl.mode.resolve_pipeline_mode`. Only the six
+``<prefix>-<mode>`` aliases are accepted — unknown names return 404
+``model_not_found`` — and a missing ``model`` defaults to ``<prefix>-doc``.
 
 Handlers are synchronous (FastAPI dispatches them to its worker threadpool);
 pipeline concurrency is bounded by a semaphore so the nested block-extraction
@@ -27,7 +28,13 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from docmore.paddleocr_vl import __version__
-from docmore.paddleocr_vl.mode import MODES_BY_NAME, resolve_pipeline_mode
+from docmore.paddleocr_vl.mode import (
+    MODES_BY_NAME,
+    PipelineMode,
+    default_model_alias,
+    model_aliases,
+    resolve_pipeline_mode,
+)
 from docmore.paddleocr_vl.model import InferenceManager
 from docmore.paddleocr_vl.model.client import VLMClient
 from docmore.paddleocr_vl.server.config import ServeSettings
@@ -57,6 +64,19 @@ def _error_body(
     }
 
 
+def _model_not_found(exc: ValueError) -> JSONResponse:
+    """Shape an unknown-model rejection as an OpenAI 404 error."""
+    return JSONResponse(
+        status_code=404,
+        content=_error_body(
+            str(exc),
+            "invalid_request_error",
+            param="model",
+            code="model_not_found",
+        ),
+    )
+
+
 def create_app(
     serve_settings: ServeSettings | None = None,
     *,
@@ -65,14 +85,27 @@ def create_app(
     """Build the FastAPI app.
 
     Args:
-        serve_settings: HTTP-facing configuration (defaults from env / local.env).
+        serve_settings: HTTP-facing configuration (defaults from env / .env /
+            local.env).
         client: an optional pre-built :class:`VLMClient` shared by every mode's
             manager (used by tests to point at a mock endpoint). When omitted,
             one is built from the pipeline settings.
     """
     serve_settings = serve_settings or ServeSettings()
 
-    aliases = [f"{serve_settings.MODEL_PREFIX}-{name}" for name in MODES_BY_NAME]
+    aliases = list(model_aliases(serve_settings.MODEL_PREFIX))
+    default_alias = default_model_alias(serve_settings.MODEL_PREFIX)
+
+    def resolve_model(requested: str | None) -> tuple[str, PipelineMode]:
+        """Map a request ``model`` to ``(alias, mode)``; missing = default.
+
+        Raises:
+            ValueError: when ``requested`` is not one of the six aliases.
+        """
+        alias = (requested or "").strip() or default_alias
+        return alias, resolve_pipeline_mode(
+            alias, prefix=serve_settings.MODEL_PREFIX
+        )
 
     # One manager per pipeline mode; built lazily and cached for the app's
     # lifetime (the doc manager owns the ONNX layout session).
@@ -210,14 +243,13 @@ def create_app(
                 content=_error_body(str(exc), "invalid_request_error", param="messages"),
             )
 
-        # Unknown / missing model names resolve to the doc mode (the documented
-        # fallback), so every model value is accepted.
-        mode_name = (
-            resolve_pipeline_mode(request.model).name
-            if request.model
-            else "doc"
-        )
-        manager = get_manager(mode_name)
+        # Only the six model aliases are accepted; a missing model means
+        # ``<prefix>-doc``. Unknown names are rejected (404 model_not_found).
+        try:
+            model_alias, mode = resolve_model(request.model)
+        except ValueError as exc:
+            return _model_not_found(exc)
+        manager = get_manager(mode.name)
 
         with pipeline_semaphore:
             page_results: dict[int, PageResult] = {}
@@ -292,7 +324,7 @@ def create_app(
         response = ChatCompletionResponse(
             id=f"chatcmpl-{uuid.uuid4().hex[:12]}",
             created=int(time.time()),
-            model=request.model or aliases[0],
+            model=model_alias,
             choices=[
                 Choice(message=ChatMessage(content=content)),
             ],
@@ -338,9 +370,13 @@ def create_app(
                 ),
             )
 
-        # Resolve mode from model name (unknown -> doc fallback)
-        mode_name = resolve_pipeline_mode(request.model).name
-        manager = get_manager(mode_name)
+        # Only the six model aliases are accepted; a missing model means
+        # ``<prefix>-doc``. Unknown names are rejected (404 model_not_found).
+        try:
+            model_alias, mode = resolve_model(request.model)
+        except ValueError as exc:
+            return _model_not_found(exc)
+        manager = get_manager(mode.name)
 
         # Extract images from unified content[] or legacy messages[]
         image_parts: list[tuple[str | None, str]] = []  # (detail, url)
@@ -440,8 +476,8 @@ def create_app(
                 ),
             )
 
-        # Map model to a clean identifier
-        model_id = request.model or aliases[0]
+        # Report the resolved alias (default applied when model was omitted).
+        model_id = model_alias
 
         parse_result = build_parse_result(
             succeeded,

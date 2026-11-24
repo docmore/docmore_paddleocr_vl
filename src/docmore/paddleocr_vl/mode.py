@@ -14,8 +14,9 @@ paddleocr-vl-1.6-seal     whole-page single block         Seal Recognition:
 paddleocr-vl-1.6-chart    whole-page single block         Chart Recognition:
 ========================  ==============================  ======================
 
-The mode is derived from the configured model name suffix by default, and can
-be forced with an explicit ``PIPELINE_MODE`` / ``mode=`` override.
+The mode is derived from the configured model name by default (only the six
+aliases above are accepted; anything else is an error), and can be forced with
+an explicit ``PIPELINE_MODE`` / ``mode=`` override.
 """
 
 from __future__ import annotations
@@ -52,54 +53,48 @@ MODES_BY_NAME: dict[str, PipelineMode] = {
     mode.name: mode for mode in (DOC, TABLE, TEXT, FORMULA, SEAL, CHART)
 }
 
-#: Model-name suffixes that mark a non-default mode (longest match wins).
-_MODEL_SUFFIXES = {
-    "doc": DOC,
-    "table": TABLE,
-    "text": TEXT,
-    "formula": FORMULA,
-    "seal": SEAL,
-    "chart": CHART,
-}
-
-#: Model-file extensions stripped before suffix matching.
-_MODEL_EXTS = (".gguf", ".ggml", ".ggmf", ".bin", ".safetensors")
+#: Default served model-alias prefix (``<prefix>-<mode>``).
+DEFAULT_MODEL_PREFIX = "paddleocr-vl-1.6"
 
 
-def _derive_mode_name(model_name: str) -> str:
-    """Extract a mode name from a model name like ``paddleocr-vl-1.6-table``.
+def model_aliases(prefix: str = DEFAULT_MODEL_PREFIX) -> dict[str, PipelineMode]:
+    """Return the six supported model aliases for ``prefix``.
 
-    The final ``-<suffix>`` segment selects the mode; any other model name
-    (e.g. ``paddleocr-vl`` or ``PaddleOCR-VL-1.6-GGUF.gguf``) maps to ``"doc"``.
+    The returned mapping preserves :data:`MODES_BY_NAME` order, i.e.
+    ``-doc`` / ``-table`` / ``-text`` / ``-formula`` / ``-seal`` / ``-chart``.
     """
-    stem = model_name.strip().lower()
-    for ext in _MODEL_EXTS:
-        if stem.endswith(ext):
-            stem = stem[: -len(ext)]
-            break
-    parts = stem.rsplit("-", 1)
-    if len(parts) == 2 and parts[1] in _MODEL_SUFFIXES:
-        return parts[1]
-    return "doc"
+    return {f"{prefix}-{name}": mode for name, mode in MODES_BY_NAME.items()}
+
+
+def default_model_alias(prefix: str = DEFAULT_MODEL_PREFIX) -> str:
+    """Return the default model alias, ``<prefix>-doc``."""
+    return f"{prefix}-doc"
 
 
 def resolve_pipeline_mode(
     model_name: str | None = None,
     override: str | None = None,
+    *,
+    prefix: str = DEFAULT_MODEL_PREFIX,
 ) -> PipelineMode:
     """Resolve the pipeline mode for a model name / explicit override.
 
+    Only the six ``<prefix>-<mode>`` aliases are accepted; any other model
+    name is rejected instead of silently falling back to the doc mode.
+
     Args:
-        model_name: served model name; the trailing ``-<suffix>`` segment
-            selects the mode (``None`` falls back to the doc mode).
+        model_name: served model alias (``None`` / blank defaults to the doc
+            mode).
         override: an explicit mode name (``"doc"``/``"table"``/...) that wins
             over any model-name inference.
+        prefix: model-alias prefix (defaults to ``paddleocr-vl-1.6``).
 
     Returns:
         The matching :class:`PipelineMode`.
 
     Raises:
-        ValueError: if ``override`` is not a known mode name.
+        ValueError: if ``override`` is not a known mode name, or ``model_name``
+            is not one of the six supported aliases.
     """
     if override:
         name = override.strip().lower()
@@ -109,6 +104,13 @@ def resolve_pipeline_mode(
                 f"{sorted(MODES_BY_NAME)}"
             )
         return MODES_BY_NAME[name]
-    if model_name is None:
+    if model_name is None or not model_name.strip():
         return DOC
-    return MODES_BY_NAME[_derive_mode_name(model_name)]
+    aliases = model_aliases(prefix)
+    mode = aliases.get(model_name.strip())
+    if mode is None:
+        raise ValueError(
+            f"Unknown model {model_name!r}; supported models: "
+            f"{', '.join(aliases)}"
+        )
+    return mode

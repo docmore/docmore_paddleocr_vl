@@ -18,6 +18,7 @@ from docmore.paddleocr_vl.model.client import VLMClient  # noqa: E402
 from docmore.paddleocr_vl.server import create_app  # noqa: E402
 from docmore.paddleocr_vl.server.config import ServeSettings  # noqa: E402
 from docmore.paddleocr_vl.schema import PageResult  # noqa: E402
+from docmore.paddleocr_vl.settings import settings  # noqa: E402
 
 
 # ---------------------------------------------------------------------------
@@ -410,3 +411,54 @@ def test_parse_endpoint_table_mode(parse_client):
     assert len(table_blocks) >= 1
     assert "<table" in table_blocks[0]["content"]["html"]
     assert "Alice" in table_blocks[0]["content"]["html"]
+
+
+def test_parse_endpoint_rejects_unknown_model(parse_client):
+    """Model names outside the six aliases return 404 model_not_found."""
+    img = Image.new("RGB", (400, 300), "white")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+
+    resp = parse_client.post(
+        "/v1/parse",
+        headers=_headers(),
+        json={
+            "model": "paddleocr-vl",
+            "content": [
+                {"type": "image", "source": {"type": "base64", "data": b64}},
+            ],
+        },
+    )
+    assert resp.status_code == 404
+    error = resp.json()["error"]
+    assert error["param"] == "model"
+    assert error["code"] == "model_not_found"
+    assert "paddleocr-vl-1.6-doc" in error["message"]
+
+
+def test_parse_endpoint_missing_model_defaults_to_doc(parse_client):
+    """An omitted model defaults to ``<prefix>-doc`` and is echoed back."""
+    img = Image.new("RGB", (400, 300), "white")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+
+    # Whole-page OCR instead of ONNX layout so the blank image still yields
+    # a recognition (layout finds no blocks and would 502 on empty output).
+    previous = settings.USE_LAYOUT_DETECTION
+    settings.USE_LAYOUT_DETECTION = False
+    try:
+        resp = parse_client.post(
+            "/v1/parse",
+            headers=_headers(),
+            json={
+                "content": [
+                    {"type": "image", "source": {"type": "base64", "data": b64}},
+                ],
+            },
+        )
+    finally:
+        settings.USE_LAYOUT_DETECTION = previous
+    assert resp.status_code == 200
+    assert resp.json()["model"] == "paddleocr-vl-1.6-doc"

@@ -51,8 +51,8 @@ __all__ = ["main", "get_supported_files", "save_merged_output"]
     "pipeline_mode",
     type=click.Choice(["doc", "table", "text", "formula", "seal", "chart"]),
     default=None,
-    help="Pipeline mode. Default: derived from the model name suffix "
-    "(-doc/-table/-text/-formula/-seal/-chart), falling back to 'doc'.",
+    help="Pipeline mode. Default: derived from OPENAI_MODEL_NAME, which must be "
+    "one of the six <prefix>-<mode> aliases (-doc when unset).",
 )
 @click.option(
     "--backend",
