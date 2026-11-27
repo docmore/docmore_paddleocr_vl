@@ -9,3 +9,7 @@ models/
 *.egg
 .env
 local.env
+
+# Local conversion output and ad-hoc test images
+/output/
+/test_images/

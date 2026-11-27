@@ -233,9 +233,13 @@ def convert(
                 try:
                     from docmore.paddleocr_vl.docling_bridge import to_docling_document
 
-                    doc = to_docling_document(results, name=stem)
+                    doc = to_docling_document(
+                        results,
+                        name=stem,
+                        include_images=include_images,
+                    )
                     doc_path = file_out_dir / f"{stem}.docling.json"
-                    doc.save_as_json(doc_path)
+                    doc.save_as_json(doc_path, ensure_ascii=False)
                     progress(f"  wrote {doc_path}")
                 except ImportError:
                     progress("  (docling extra not installed; skipping docling export)")
